@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JEPA-QA Demo</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+    }
+    header { text-align: center; margin-bottom: 2rem; }
+    header h1 { font-size: 1.8rem; color: #5eead4; }
+    header p  { color: #94a3b8; margin-top: 0.4rem; font-size: 0.9rem; }
+
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 1.2rem 1.4rem;
+      width: 100%; max-width: 800px;
+      margin-bottom: 1rem;
+    }
+    label {
+      display: block; font-size: 0.75rem; color: #5eead4;
+      font-weight: 600; text-transform: uppercase;
+      letter-spacing: 1px; margin-bottom: 0.5rem;
+    }
+    textarea, input[type="text"] {
+      width: 100%;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      color: #e2e8f0;
+      padding: 0.75rem;
+      font-size: 0.95rem;
+      font-family: inherit;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    textarea:focus, input:focus { border-color: #5eead4; }
+
+    .btn-ask {
+      width: 100%; max-width: 800px;
+      padding: 0.9rem; background: #0d9488;
+      color: white; border: none; border-radius: 10px;
+      font-size: 1rem; font-weight: 600;
+      cursor: pointer; transition: background 0.2s;
+    }
+    .btn-ask:hover { background: #0f766e; }
+    .btn-ask:disabled { background: #334155; cursor: not-allowed; }
+
+    #results { width: 100%; max-width: 800px; margin-top: 1.2rem; }
+
+    /* Réponse finale (flan-t5) */
+    .final-box {
+      background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
+      border-radius: 14px;
+      padding: 1.4rem 1.6rem;
+      margin-bottom: 1rem;
+    }
+    .final-label {
+      font-size: 0.72rem; color: #ccfbf1;
+      text-transform: uppercase; letter-spacing: 1.5px;
+      margin-bottom: 0.5rem; font-weight: 600;
+    }
+    .final-text {
+      font-size: 1.35rem; color: #ffffff;
+      font-weight: 600; line-height: 1.5;
+    }
+    .final-powered {
+      font-size: 0.75rem; color: #99f6e4;
+      margin-top: 0.6rem;
+    }
+
+    /* Extrait JEPA */
+    .extract-box {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 1rem 1.2rem;
+      margin-bottom: 1rem;
+    }
+    .extract-label {
+      font-size: 0.72rem; color: #94a3b8;
+      text-transform: uppercase; letter-spacing: 1px;
+      margin-bottom: 0.4rem; font-weight: 600;
+    }
+    .extract-text {
+      font-size: 0.95rem; color: #cbd5e1;
+      line-height: 1.6; font-style: italic;
+    }
+    .score-badge {
+      display: inline-block; margin-top: 0.5rem;
+      background: #0f172a; border: 1px solid #334155;
+      border-radius: 20px; padding: 2px 10px;
+      font-size: 0.8rem; color: #5eead4;
+    }
+
+    /* Pipeline steps */
+    .pipeline {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 1rem; flex-wrap: wrap;
+    }
+    .pipe-step {
+      background: #1e293b; border: 1px solid #334155;
+      border-radius: 20px; padding: 4px 12px;
+      font-size: 0.8rem; color: #94a3b8;
+    }
+    .pipe-step.done { border-color: #0d9488; color: #5eead4; }
+    .pipe-arrow { color: #475569; font-size: 1rem; }
+
+    /* Autres candidats */
+    .others-title {
+      font-size: 0.75rem; color: #64748b;
+      text-transform: uppercase; letter-spacing: 1px;
+      margin-bottom: 0.6rem; font-weight: 600;
+    }
+    .cand-row {
+      display: flex; align-items: center; gap: 0.8rem;
+      padding: 0.55rem 0.8rem; border-radius: 8px;
+      background: #0f172a; margin-bottom: 0.35rem;
+      border: 1px solid #1e293b;
+    }
+    .cand-score { font-size: 0.82rem; color: #475569; min-width: 42px; }
+    .cand-text  { font-size: 0.88rem; color: #64748b; flex: 1; }
+    .bar-wrap   { height: 4px; background: #1e293b; border-radius: 4px; margin-top: 3px; }
+    .bar-fill   { height: 100%; border-radius: 4px; background: #334155; }
+
+    /* Loader */
+    .loader { text-align: center; color: #5eead4; margin: 1rem 0; }
+    .steps  { font-size: 0.85rem; color: #475569; margin-top: 0.3rem; }
+    .dot { animation: blink 1.2s infinite; display: inline-block; }
+    .dot:nth-child(2) { animation-delay: 0.2s; }
+    .dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes blink { 0%,80%,100%{opacity:0} 40%{opacity:1} }
+
+    .tip { font-size: 0.8rem; color: #475569; margin-top: 0.5rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>⚡ JEPA-QA</h1>
+  <p>Pose une question sur n'importe quel texte — réponse en langage naturel</p>
+</header>
+
+<div class="card">
+  <label>📄 Ton texte (contexte)</label>
+  <textarea id="context" rows="6"
+    placeholder="Colle ici n'importe quel texte : Wikipedia, cours, article..."></textarea>
+  <p class="tip">💡 Astuce : colle un paragraphe en anglais pour de meilleurs résultats.</p>
+</div>
+
+<div class="card">
+  <label>❓ Ta question</label>
+  <input type="text" id="question"
+    placeholder="Ex: Who invented this? When did it happen? What is...">
+</div>
+
+<button class="btn-ask" id="askBtn" onclick="ask()">
+  🚀 Obtenir une réponse
+</button>
+
+<div id="loader" style="display:none" class="loader">
+  <div>Analyse en cours<span class="dot">.</span><span class="dot">.</span><span class="dot">.</span></div>
+  <div class="steps" id="step-label">Étape 1/2 — JEPA cherche le meilleur extrait</div>
+</div>
+
+<div id="results"></div>
+
+<script>
+async function ask() {
+  const context  = document.getElementById('context').value.trim();
+  const question = document.getElementById('question').value.trim();
+
+  if (!context || !question) {
+    alert('Remplis le texte et la question !');
+    return;
+  }
+
+  document.getElementById('askBtn').disabled = true;
+  document.getElementById('loader').style.display = 'block';
+  document.getElementById('results').innerHTML = '';
+
+  // Simule les étapes visuellement
+  const stepLabel = document.getElementById('step-label');
+  stepLabel.textContent = 'Étape 1/2 — JEPA cherche le meilleur extrait...';
+  setTimeout(() => {
+    stepLabel.textContent = 'Étape 2/2 — flan-t5 reformule la réponse...';
+  }, 1500);
+
+  try {
+    const res  = await fetch('/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ context, question, mode: 'auto' })
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    renderResults(data, question);
+  } catch(e) {
+    document.getElementById('results').innerHTML =
+      `<div style="color:#ef4444;padding:1rem">Erreur : ${e.message}</div>`;
+  }
+
+  document.getElementById('askBtn').disabled = false;
+  document.getElementById('loader').style.display = 'none';
+}
+
+function renderResults(data, question) {
+  const best   = data.results[0];
+  const others = data.results.slice(1, 4);
+  const pct    = Math.round(Math.min(Math.max(best.score, 0), 1) * 100);
+
+  // Pipeline visuel
+  let html = `
+    <div class="pipeline">
+      <span class="pipe-step done">📄 Contexte</span>
+      <span class="pipe-arrow">→</span>
+      <span class="pipe-step done">⚡ JEPA extrait</span>
+      <span class="pipe-arrow">→</span>
+      <span class="pipe-step done">🤖 flan-t5 reformule</span>
+      <span class="pipe-arrow">→</span>
+      <span class="pipe-step done">✅ Réponse</span>
+    </div>
+  `;
+
+  // Réponse finale reformulée
+  html += `
+    <div class="final-box">
+      <div class="final-label">🤖 Réponse générée par flan-t5</div>
+      <div class="final-text">${data.final_answer}</div>
+      <div class="final-powered">Basée sur l'extrait JEPA · Score de cohérence : ${best.score}</div>
+    </div>
+  `;
+
+  // Extrait brut JEPA
+  html += `
+    <div class="extract-box">
+      <div class="extract-label">⚡ Extrait trouvé par JEPA (avant reformulation)</div>
+      <div class="extract-text">"${best.answer}"</div>
+      <span class="score-badge">score JEPA : ${best.score}</span>
+    </div>
+  `;
+
+  // Autres candidats analysés
+  if (others.length > 0) {
+    html += `<div class="others-title">Autres candidats analysés par JEPA</div>`;
+    others.forEach(r => {
+      const p = Math.round(Math.min(Math.max(r.score, 0), 1) * 100);
+      html += `
+        <div class="cand-row">
+          <span class="cand-score">${r.score}</span>
+          <div style="flex:1">
+            <div class="cand-text">${r.answer}</div>
+            <div class="bar-wrap">
+              <div class="bar-fill" style="width:${p}%"></div>
+            </div>
+          </div>
+        </div>`;
+    });
+  }
+
+  document.getElementById('results').innerHTML = html;
+}
+
+// Touche Entrée pour envoyer
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.ctrlKey) ask();
+});
+</script>
+</body>
+</html>
